@@ -224,7 +224,7 @@ This section is deliberately specific. Read it before adopting.
 
 - **The CDP driver is not a Playwright replacement** and does not try to be. It navigates, waits, reads, clicks, fills, screenshots and persists cookies. It does **not** do out-of-process iframe traversal, shadow DOM piercing, download interception, or actionability auto-retry (waiting for an element to be stable, visible and unobscured). Clicks are dispatched through the element rather than as trusted input events, so a site that specifically checks for trusted events will not be fooled, by design.
 - **`expect` is what makes the semantic detector work.** Without it, a soft 404 is structurally indistinguishable from a real page that genuinely has nothing on it today. The test suite asserts this limitation rather than hiding it.
-- **Windows tier 1 is unverified.** The Chrome discovery paths are written but have not been run on Windows. Tier 0 is fine there. CI runs Linux and macOS.
+- **Windows tier 1 is unverified.** The Chrome discovery paths are written but have not been run on Windows. Tier 0 is fine there. Tier 1 is exercised for real in CI on Linux and macOS, across Node 22 and 24, launching the runner's own Chrome.
 - **The detectors are regex readers, not a DOM parser.** They answer "is this page a lie", which is a coarse question. They are not a general HTML parsing layer.
 - **Rate limiting is per process.** Two processes will not coordinate.
 - **Site keys are hostnames**, not registrable domains, so `a.example.com` and `b.example.com` learn separately. That is the safe direction to be wrong in, and it avoids a public suffix list dependency.
