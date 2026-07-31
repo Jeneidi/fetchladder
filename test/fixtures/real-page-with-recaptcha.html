@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Contact and support - Northwind</title>
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+</head>
+<body>
+  <header><a href="/">Northwind</a> <a href="/docs">Documentation</a> <a href="/status">Status</a></header>
+  <main>
+    <h1>Contact and support</h1>
+    <p>Support is staffed from seven in the morning to seven in the evening Central time, Monday through Friday. Outside those hours the on-call rotation picks up anything marked as a production outage, and everything else waits until the next business morning. Median first response last quarter was fifty-one minutes during staffed hours.</p>
+    <h2>Before you write in</h2>
+    <p>Two thirds of the tickets we receive are answered by an existing page, so it is genuinely worth thirty seconds of searching first. The three most common are authentication errors after a key rotation, rate limits on the bulk endpoints, and timezone handling in the reporting API. Each of those has a documentation page with a worked example.</p>
+    <p>If you are reporting something broken, the most useful things to include are the request identifier from the response header, the approximate time in UTC, and what you expected to happen instead. A request identifier turns a thirty minute investigation into a two minute one, because it lets us pull the exact trace rather than guessing from timestamps.</p>
+    <h2>Severity</h2>
+    <p>We treat anything that stops production traffic as severity one and page immediately, at any hour. Degraded performance that has a workaround is severity two and is handled the same business day. Questions, feature requests and documentation problems are severity three and typically answered within two business days.</p>
+    <h2>Enterprise customers</h2>
+    <p>If your organisation has a support agreement, use the address in that agreement rather than this form. It routes to a queue with a contractual response time, and this one does not. Your account manager can resend those details if they have been lost.</p>
+    <h2>Security reports</h2>
+    <p>Please do not use this form for security issues. Send those to the security address listed in our security policy, which is monitored continuously, and include enough detail to reproduce the finding. We acknowledge every report within one business day and we do not pursue researchers who act in good faith.</p>
+    <form action="/contact" method="post">
+      <label for="name">Your name</label>
+      <input id="name" name="name" type="text">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email">
+      <label for="msg">How can we help?</label>
+      <textarea id="msg" name="message" rows="6"></textarea>
+      <div class="g-recaptcha" data-sitekey="0000000000000000000000000000000000000000"></div>
+      <button type="submit">Send message</button>
+    </form>
+  </main>
+  <footer><a href="/privacy">Privacy</a> <a href="/security">Security policy</a> <a href="/status">Status page</a></footer>
+</body>
+</html>

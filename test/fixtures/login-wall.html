@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <main class="auth">
+    <h1>Sign in to continue</h1>
+    <p>You need an account to view this page.</p>
+    <form action="/session" method="post">
+      <label for="email">Work email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <label for="pw">Password</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+    </form>
+    <a href="/password/reset">Forgot your password?</a>
+  </main>
+</body>
+</html>
