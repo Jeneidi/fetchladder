@@ -69,7 +69,7 @@ Naming what the others are better at, not just what this one does:
 | | Plain `fetch` | Playwright | crawl4ai | fetchladder |
 |---|---|---|---|---|
 | Detects a lying HTTP 200 (empty shell, auth wall, soft 404) | No | No | Not a dedicated feature | Yes, typed signals (`js_shell`, `auth_wall`, `expect_unmet`, ...) |
-| Full browser automation surface (iframes, shadow DOM, download interception, actionability retries) | No | Yes | Yes, built on Playwright | No, by design, see Honest limitations |
+| Full browser automation surface (iframes, shadow DOM, download interception, actionability retries) | No | Yes | Yes, built on Playwright | No, by design, see Limitations |
 | LLM-ready markdown, chunking, extraction strategies | No | No | Yes, its core strength | No, out of scope, see Roadmap |
 | Runtime dependencies | 0 | Playwright plus a downloaded browser | Playwright plus several Python packages | 0 |
 | Escalates HTTP to a browser automatically, on a verified signal | No | N/A, already a browser | Not signal-driven | Yes, exactly one escalation |
@@ -250,7 +250,7 @@ Stated as hard design rules, not aspirations.
 4. **No credential handling anywhere in the library.** No keychain integration, no credential store, no login helper, no cookie import from another tool. `fill()` receives a string you already have.
 5. **No fingerprint spoofing, no user agent rotation, no proxy rotation, no CAPTCHA solving, no challenge evasion.** fetchladder detects a challenge and reports it as a signal. Detecting a wall is a compatibility feature. Climbing it is a different product, and not this one.
 
-## Honest limitations
+## Limitations
 
 This section is deliberately specific. Read it before adopting.
 
@@ -271,7 +271,6 @@ Deferred from v0.1 on purpose, in rough priority order:
 - `upload()` via `DOM.setFileInputFiles`.
 - An optional Playwright adapter for tier 1, used only if the host project already resolves `playwright`, covering the driver gaps listed above.
 - Opt-in download of Chrome for Testing when no browser is found.
-- Windows verification.
 - A Claude Code plugin manifest and skill file.
 
 ## Development
