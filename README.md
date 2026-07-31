@@ -1,8 +1,8 @@
 # fetchladder
 
 [![CI](https://github.com/Jeneidi/fetchladder/actions/workflows/ci.yml/badge.svg)](https://github.com/Jeneidi/fetchladder/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/badge/npm-fetchladder-blue)](https://www.npmjs.com/package/fetchladder)
 [![license](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
+[![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org)
 
 **Start with plain HTTP. Climb to a real browser only when you can prove the cheap answer was a lie.**
 
@@ -44,16 +44,19 @@ Measured live on 2026-07-31:
 
 ## Install
 
+Not on npm yet. Install from GitHub, which builds on install:
+
 ```bash
-npm install fetchladder
+npm install github:Jeneidi/fetchladder
 ```
 
 Node 22 or newer. There is no post-install step and no bundled browser. Tier 0 works immediately. Tier 1 uses a Chromium-family browser already on the machine (Chrome, Chromium, Edge or Brave), discovered at runtime.
 
-Check what your machine can do:
+Check what your machine can do, with or without installing first:
 
 ```bash
-npx fetchladder doctor
+npx github:Jeneidi/fetchladder doctor   # no install
+npx fetchladder doctor                  # once it is a dependency
 ```
 
 ```
