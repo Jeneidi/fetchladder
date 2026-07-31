@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo.svg">
+    <img src="assets/logo-light.svg" alt="fetchladder" width="120" height="120">
+  </picture>
+</p>
+
 # fetchladder
 
 [![CI](https://github.com/Jeneidi/fetchladder/actions/workflows/ci.yml/badge.svg)](https://github.com/Jeneidi/fetchladder/actions/workflows/ci.yml)

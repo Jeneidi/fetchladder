@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="fetchladder">
+  <!-- fetchladder mark, dark-background variant.
+       A ladder, and one rung above it. The ladder is the cheap path you take first;
+       the detached chevron is the climb, taken only when the cheap answer is proven a lie.
+       Geometric strokes only: no text, no gradients. -->
+  <g fill="none" stroke="#CC785C" stroke-width="6" stroke-linecap="round">
+    <path d="M20 55V27"/>
+    <path d="M44 55V27"/>
+    <path d="M20 49h24"/>
+    <path d="M20 38h24"/>
+    <path d="M20 27h24"/>
+  </g>
+  <path fill="none" stroke="#D4A27F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M23 17l9-9 9 9"/>
+</svg>
