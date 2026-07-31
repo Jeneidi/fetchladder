@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Form fixture</title></head>
+<body>
+  <main id="app">
+    <h1>Search the catalogue</h1>
+    <p>This fixture exists to exercise fill, click and waitFor against a real
+       browser. It does not talk to a server: the button renders the result
+       locally so the test stays deterministic and offline.</p>
+    <label for="q">Query</label>
+    <input id="q" name="q" type="text">
+    <label for="size">Size</label>
+    <textarea id="size" name="size" rows="2"></textarea>
+    <button id="go" type="button">Search</button>
+    <div id="results"></div>
+  </main>
+  <script>
+    document.getElementById("go").addEventListener("click", function () {
+      var q = document.getElementById("q").value;
+      var size = document.getElementById("size").value;
+      document.getElementById("results").textContent =
+        "Found 3 results for " + q + " in size " + size;
+    });
+  </script>
+</body>
+</html>

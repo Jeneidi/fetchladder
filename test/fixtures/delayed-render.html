@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Open roles</title>
+</head>
+<body>
+  <div id="content"></div>
+  <script>
+    // Renders after a delay, exactly like a client-side app fetching its data.
+    // Over plain HTTP this document is an empty shell. Through a browser it is
+    // a real listing. That difference is the entire product.
+    setTimeout(function () {
+      document.getElementById("content").innerHTML =
+        '<h1>Find your next role</h1>' +
+        '<p>Showing 6 of 6 open roles. Every role below is open to applications ' +
+        'right now, and the list is rendered by the client after the data loads, ' +
+        'which is why a plain HTTP fetch of this page returns nothing useful at ' +
+        'all. The text here exists so that the rendered document is unambiguously ' +
+        'a real page rather than a shell with a few words in it.</p>' +
+        '<ul>' +
+        '<li><a href="/details/1001/platform-engineer">Platform Engineer</a></li>' +
+        '<li><a href="/details/1002/storage-engineer">Storage Engineer</a></li>' +
+        '<li><a href="/details/1003/ml-engineer">Machine Learning Engineer</a></li>' +
+        '<li><a href="/details/1004/frontend-engineer">Frontend Engineer</a></li>' +
+        '<li><a href="/details/1005/site-reliability-engineer">Site Reliability Engineer</a></li>' +
+        '<li><a href="/details/1006/security-engineer">Security Engineer</a></li>' +
+        '</ul>';
+    }, 400);
+  </script>
+</body>
+</html>
