@@ -6,7 +6,7 @@
 
 **Start with plain HTTP. Climb to a real browser only when you can prove the cheap answer was a lie.**
 
-Zero runtime dependencies. Nothing is downloaded at install time.
+Zero runtime dependencies (a clean install adds 1 package). Nothing is downloaded at install time.
 
 ## The problem
 
@@ -34,6 +34,8 @@ Two tiers, because measurement supports two tiers and not four.
 
 Between them sit the detectors. Escalation happens on a **verifiable signal**, never on a guess, never on a heuristic score, never on a model's opinion. There is exactly one escalation: HTTP, then browser, then a typed error. No retry loops against someone else's server.
 
+## Results
+
 Measured live on 2026-07-31:
 
 | Target | Tier 0 result | What fetchladder did | Time |
@@ -41,6 +43,29 @@ Measured live on 2026-07-31:
 | `jobs.apple.com/en-us/search?sort=newest` | HTTP 200, 310,994 bytes, 21,111 chars of text, 159 links | Answered from tier 0. No browser launched. | 2.1s |
 | `metacareers.com/jobs` | HTTP 400, 1,543 bytes, 110 chars of text | Detected `blocked`, climbed to Chromium, returned 604,130 bytes and 139 links | 5.4s |
 | `metacareers.com/jobs` (second visit) | skipped | Learned cache sent it straight to Chromium | 2.5s |
+
+The learned cache is the actual payoff: once a site is known to need a browser, fetchladder stops paying for the failed HTTP probe first, which cuts the Meta round trip from 5.4s to 2.5s on every repeat visit.
+
+### It is not just one site
+
+A separate benchmark measured curl, Lightpanda and Scrapling head to head across 5 live career-site targets (3 runs per tool, median wall-clock). It found the same shape fetchladder is built around: plain HTTP alone retrieved the complete posting list on 3 of 5 targets (Apple, the Linux Foundation, Synopsys). Only one target, Meta, was a genuinely JS-rendered page that needed a real browser. A tool that reached for a browser by default would have paid the Chromium cost on 3 sites that never needed it.
+
+### Footprint
+
+- 70 tests, CI green on Ubuntu and macOS, across Node 22 and 24.
+- The whole `src/` tree is 1,952 lines of TypeScript. The CDP client that drives Chromium is 629 of them.
+
+### fetchladder vs plain fetch vs Playwright vs crawl4ai
+
+Naming what the others are better at, not just what this one does:
+
+| | Plain `fetch` | Playwright | crawl4ai | fetchladder |
+|---|---|---|---|---|
+| Detects a lying HTTP 200 (empty shell, auth wall, soft 404) | No | No | Not a dedicated feature | Yes, typed signals (`js_shell`, `auth_wall`, `expect_unmet`, ...) |
+| Full browser automation surface (iframes, shadow DOM, download interception, actionability retries) | No | Yes | Yes, built on Playwright | No, by design, see Honest limitations |
+| LLM-ready markdown, chunking, extraction strategies | No | No | Yes, its core strength | No, out of scope, see Roadmap |
+| Runtime dependencies | 0 | Playwright plus a downloaded browser | Playwright plus several Python packages | 0 |
+| Escalates HTTP to a browser automatically, on a verified signal | No | N/A, already a browser | Not signal-driven | Yes, exactly one escalation |
 
 ## Install
 
