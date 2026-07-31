@@ -1,0 +1,56 @@
+{
+  "name": "fetchladder",
+  "version": "0.1.0",
+  "description": "Starts with plain HTTP and climbs to a real browser only when it can prove the cheap answer was a lie.",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "fetchladder": "./dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "smoke": "npm run build && node dist/test/smoke.js",
+    "doctor": "npm run build && node dist/src/cli.js doctor",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "scraping",
+    "web-scraping",
+    "browser-automation",
+    "cdp",
+    "chrome-devtools-protocol",
+    "ai-agents",
+    "fetch",
+    "headless-chrome",
+    "typescript"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jeneidi/fetchladder.git"
+  },
+  "homepage": "https://github.com/Jeneidi/fetchladder#readme",
+  "bugs": {
+    "url": "https://github.com/Jeneidi/fetchladder/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
