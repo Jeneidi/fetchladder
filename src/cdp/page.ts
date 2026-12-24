@@ -10,6 +10,7 @@
 
 import { writeFileSync } from "node:fs";
 
+import { checkDomain, DomainNotAllowedError } from "../errors.js";
 import { bodyText } from "../html.js";
 import { evaluateExpectation, type Expectation, type Probe } from "../signals.js";
 import { Cdp, CdpError } from "./client.js";
@@ -38,6 +39,7 @@ export interface WaitForOptions {
 export interface SessionOptions extends LaunchOptions {
   /** Named session: cookies persist between runs under this name. */
   session?: string;
+  allowDomains?: string[];
 }
 
 interface DocumentResponse {
@@ -54,6 +56,7 @@ export class Session {
   private chain: string[] = [];
   private lastDocument: DocumentResponse | undefined;
   private closed = false;
+  private blockedNavigation?: DomainNotAllowedError;
 
   private constructor(cdp: Cdp, sessionId: string, closeBrowser: () => void) {
     this.cdp = cdp;
@@ -78,7 +81,7 @@ export class Session {
         flatten: true,
       });
       const session = new Session(cdp, sessionId, browser.close);
-      await session.init();
+      await session.init(opts.allowDomains);
       return session;
     } catch (err) {
       cdp.close();
@@ -87,13 +90,30 @@ export class Session {
     }
   }
 
-  private async init(): Promise<void> {
+  private async init(allowDomains?: string[]): Promise<void> {
     await this.send("Page.enable");
     await this.send("Runtime.enable");
     await this.send("Network.enable");
 
     const tree = await this.send<{ frameTree: { frame: { id: string } } }>("Page.getFrameTree");
     this.mainFrameId = tree.frameTree.frame.id;
+
+    if (allowDomains) {
+      // Network events only observe requests. Fetch pauses each hop before it leaves.
+      this.cdp.on("Fetch.requestPaused", ({ requestId, request, resourceType, frameId }) => {
+        try {
+          checkDomain(new URL((request as { url: string }).url), allowDomains);
+        } catch (err) {
+          if (resourceType === "Document" && frameId === this.mainFrameId && err instanceof DomainNotAllowedError) {
+            this.blockedNavigation = err;
+          }
+          void this.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }).catch(() => {});
+          return;
+        }
+        void this.send("Fetch.continueRequest", { requestId }).catch(() => {});
+      });
+      await this.send("Fetch.enable");
+    }
 
     this.cdp.on("Network.requestWillBeSent", (params) => {
       if (params["frameId"] !== this.mainFrameId || params["type"] !== "Document") return;
@@ -145,6 +165,7 @@ export class Session {
     const timeoutMs = opts.timeoutMs ?? 30_000;
     const settleMs = opts.settleMs ?? 5_000;
     this.chain = [];
+    this.blockedNavigation = undefined;
     this.lastDocument = undefined;
 
     const loaded = this.cdp
@@ -152,6 +173,7 @@ export class Session {
       .catch(() => undefined); // a page that never fires load is still readable
 
     const nav = await this.send<{ errorText?: string }>("Page.navigate", { url, frameId: this.mainFrameId });
+    if (this.blockedNavigation) throw this.blockedNavigation;
     if (nav.errorText) throw new CdpError(`navigation failed: ${nav.errorText}`);
     await loaded;
 
@@ -161,6 +183,7 @@ export class Session {
     const deadline = Date.now() + settleMs;
     for (;;) {
       const html = await this.html();
+      if (this.blockedNavigation) throw this.blockedNavigation;
       const rendered = bodyText(html).length >= RENDERED_TEXT_CHARS;
       if (rendered && evaluateExpectation(html, opts.expect).ok) return;
       if (Date.now() >= deadline) return;
@@ -172,6 +195,7 @@ export class Session {
   async probe(): Promise<Probe> {
     const html = await this.html();
     const current = await this.url();
+    if (this.blockedNavigation) throw this.blockedNavigation;
     const doc = this.lastDocument;
     const redirects = this.chain.length ? [...this.chain] : [current];
     const probe: Probe = {

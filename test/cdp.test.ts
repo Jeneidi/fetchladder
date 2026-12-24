@@ -15,7 +15,7 @@ import { findChrome } from "../src/cdp/launch.js";
 import { Session, browserProbe } from "../src/cdp/page.js";
 import { httpProbe, resetPacing } from "../src/http.js";
 import { resetRobotsCache } from "../src/robots.js";
-import { ladderFetch } from "../src/router.js";
+import { DomainNotAllowedError, ladderFetch } from "../src/router.js";
 import { detect } from "../src/signals.js";
 import { startServer, type TestServer } from "./server.js";
 
@@ -69,9 +69,37 @@ test("the full ladder escalates to a real browser and returns the rendered rows"
 });
 
 test("the browser tier records the redirect chain and the final URL", { skip }, async () => {
-  const probe = await browserProbe(`${server.origin}/moved`, { settleMs: 8_000 });
+  const probe = await browserProbe(`${server.origin}/moved`, { allowDomains: ["127.0.0.1"], settleMs: 8_000 });
   assert.match(probe.url, /\/delayed$/);
   assert.equal((probe.redirects ?? []).length >= 2, true);
+});
+
+test("Chromium stops off-list redirects before sending a request", { skip }, async (t) => {
+  const local = await startServer({
+    "/start": { redirectTo: server.origin.replace("127.0.0.1", "localhost") + "/outside" },
+  });
+  t.after(() => local.close());
+  await assert.rejects(
+    ladderFetch(local.origin + "/start", {
+      browser: "always", allowDomains: ["127.0.0.1"], cache: false, settleMs: 0,
+    }),
+    DomainNotAllowedError,
+  );
+  assert.equal(server.hits.has("/outside"), false);
+});
+
+test("Chromium blocks off-list subresources and script navigation", { skip }, async (t) => {
+  const outside = server.origin.replace("127.0.0.1", "localhost");
+  const local = await startServer({
+    "/page": { body: `<script src="${outside}/other.js"></script><script>location.href = "${outside}/other"</script>` },
+  });
+  t.after(() => local.close());
+  await assert.rejects(
+    ladderFetch(local.origin + "/page", { browser: "always", allowDomains: ["127.0.0.1"], cache: false }),
+    DomainNotAllowedError,
+  );
+  assert.equal(server.hits.has("/other.js"), false);
+  assert.equal(server.hits.has("/other"), false);
 });
 
 test("a session can fill, click and wait", { skip }, async () => {

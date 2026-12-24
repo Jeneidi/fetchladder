@@ -2,7 +2,7 @@
  * Cache mechanics. The routing behaviour it drives is covered in router.test.ts.
  */
 
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
@@ -42,6 +42,16 @@ test("median_bytes tracks recent sizes and powers the shrinkage signal", () => {
   assert.equal(entry?.recent_bytes.length, 5, "a bounded window, not unbounded growth");
 });
 
+test("size history survives other paths and engine changes", () => {
+  const url = "https://example.com/jobs";
+  cache.recordSuccess(url, "http", 100);
+  cache.recordSuccess(url + "/about", "http", 10);
+  cache.recordSuccess(url, "chromium", 5_000);
+  assert.deepEqual(cache.get(url)?.recent_bytes, [5_000]);
+  cache.recordSuccess(url + "?page=2", "http", 200);
+  assert.deepEqual(cache.get(url)?.recent_bytes, [100, 200]);
+});
+
 test("switching engines restarts the confirmation count and records the reason", () => {
   cache.recordSuccess("https://example.com/", "http", 1_000);
   cache.recordSuccess("https://example.com/", "chromium", 9_000, "js_shell");
@@ -61,7 +71,16 @@ test("one failure is tolerated, two deletes the entry", () => {
 });
 
 test("a corrupt cache file reads as an empty cache rather than throwing", () => {
-  const broken = new SiteCache(join(mkdtempSync(join(tmpdir(), "fetchladder-bad-")), "sites.json"));
-  assert.equal(broken.count(), 0);
-  assert.doesNotThrow(() => broken.recordSuccess("https://example.com/", "http", 10));
+  const url = "https://example.com/";
+  for (const contents of [
+    '{"version":1,"sites":',
+    '{"version":1,"sites":[]}',
+    '{"version":1,"sites":{"example.com":{"recent_bytes":5}}}',
+  ]) {
+    writeFileSync(cache.path, contents);
+    const broken = new SiteCache(cache.path);
+    assert.deepEqual(broken.read(), { version: 1, sites: {} });
+    broken.recordSuccess(url, "http", 10);
+    assert.equal(new SiteCache(cache.path).get(url)?.median_bytes, 10);
+  }
 });

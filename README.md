@@ -34,33 +34,36 @@ HTTP clients return 200 and move on. Headless browsers render an empty shell wit
 
 ## How it works
 
-Two tiers, because measurement supports two tiers and not four.
+There are two tiers.
 
-1. **Tier 0, plain HTTP.** Node's global `fetch` with an ordinary browser user agent. Most pages need nothing more.
-2. **Tier 1, Chromium over CDP.** A real browser, launched only when a detector fires.
+1. **Tier 0, plain HTTP.** Node's global `fetch` with an ordinary browser user agent.
+2. **Tier 1, Chromium over CDP.** A real browser for pages that fail the HTTP checks or have a learned browser route.
 
-Between them sit the detectors. Escalation happens on a **verifiable signal**, never on a guess, never on a heuristic score, never on a model's opinion. There is exactly one escalation: HTTP, then browser, then a typed error. No retry loops against someone else's server.
+A detector can trigger one escalation. If the browser also fails the checks, the call throws a typed error. HTTP 5xx errors stop the call immediately.
 
 ## Results
 
-Measured live on 2026-07-31:
+[Benchmark script](test/benchmark.ts) · [Raw results](test/benchmark-results.json)
 
-| Target | Tier 0 result | What fetchladder did | Time |
-|---|---|---|---|
-| `jobs.apple.com/en-us/search?sort=newest` | HTTP 200, 310,994 bytes, 21,111 chars of text, 159 links | Answered from tier 0. No browser launched. | 2.1s |
-| `metacareers.com/jobs` | HTTP 400, 1,543 bytes, 110 chars of text | Detected `blocked`, climbed to Chromium, returned 604,130 bytes and 139 links | 5.4s |
-| `metacareers.com/jobs` (second visit) | skipped | Learned cache sent it straight to Chromium | 2.5s |
+On 2026-12-24, one HTTP request to Apple Careers returned 60 job links. A plain HTTP request to Meta Careers returned 400. Chromium found 11 job links on each measured Meta visit. These counts do not establish that every posting was retrieved.
 
-The learned cache is the actual payoff: once a site is known to need a browser, fetchladder stops paying for the failed HTTP probe first, which cuts the Meta round trip from 5.4s to 2.5s on every repeat visit.
+**Meta Careers timings** on macOS with Node 24.13.0, including browser startup.
 
-### It is not just one site
+| Mode | Runs | Median (ms) | Min (ms) | Max (ms) |
+|---|---:|---:|---:|---:|
+| Cache disabled | 5 | 14306 | 6919 | 15253 |
+| Learned route | 5 | 12749 | 6923 | 14749 |
 
-A separate benchmark measured curl, Lightpanda and Scrapling head to head across 5 live career-site targets (3 runs per tool, median wall-clock). It found the same shape fetchladder is built around: plain HTTP alone retrieved the complete posting list on 3 of 5 targets (Apple, the Linux Foundation, Synopsys). Only one target, Meta, was a genuinely JS-rendered page that needed a real browser. A tool that reached for a browser by default would have paid the Chromium cost on 3 sites that never needed it.
+The learned route skipped HTTP on all five visits. The ranges overlap and either mode could finish first. This sample shows no consistent speedup.
 
-### Footprint
+After one warmup, the script alternates which mode runs first in each pair. Both modes launch a fresh browser and require a job link. The cache stores only the route and response statistics. This benchmark does not compare other tools.
 
-- 70 tests, CI green on Ubuntu and macOS, across Node 22 and 24.
-- The whole `src/` tree is 1,952 lines of TypeScript. The CDP client that drives Chromium is 629 of them.
+Run the benchmark from a built checkout with Chromium installed. It uses a temporary cache and makes live requests. CI skips it.
+
+```bash
+npm run build
+node dist/test/benchmark.js
+```
 
 ### fetchladder vs plain fetch vs Playwright vs crawl4ai
 
@@ -152,27 +155,19 @@ npx fetchladder fetch "https://jobs.apple.com/en-us/search?sort=newest" \
   --expect-links 10 --expect-matching "/en-us/details/"
 ```
 
-```
-200 https://jobs.apple.com/en-us/search?sort=newest
-engine:    http
-bytes:     310994
-text:      21111 chars
-links:     159
-took:      2121ms
-```
-
 ## The signals
 
 Every detector is a pure function over the response. They are unit tested against saved fixtures of each failure mode, which is the cheapest way to falsify this project's premise: if the detectors cannot separate real answers from lies, nothing else here matters.
 
 | Signal | Fires when |
 |---|---|
+| `server_error` | HTTP 500 through 599. Throws `NoResultError` without retrying, even with `browser: "never"` |
 | `blocked` | HTTP 400, 401, 403, 406 or 429 |
 | `challenge` | Cloudflare, Turnstile, hCaptcha, reCAPTCHA, DataDome, PerimeterX or Incapsula interstitial |
 | `js_shell` | Under 200 characters of text plus an empty app root or a module script |
 | `auth_wall` | Redirect chain ends at a sign-in path, or a small page whose main feature is a password field |
 | `expect_unmet` | Your `expect` block is not satisfied. This is the silent-zero detector |
-| `shrinkage` | This site normally returns far more bytes than it just did |
+| `shrinkage` | Response size falls below 40% of the median for this host, path and engine |
 | `transport` | DNS, TLS, connection reset or timeout |
 
 `signals` names are part of the public API. Branch on them.
@@ -192,7 +187,7 @@ Aliased as `ladderFetch` for callers who do not want to shadow the global.
 | `expect` | none | `{ minLinks, matching, contains, minText }`. What a good answer looks like |
 | `browser` | `"auto"` | `"never"` refuses to climb, `"always"` starts at the browser |
 | `ignoreRobots` | `false` | Fetch a path robots.txt disallows. Deliberate, and logged |
-| `allowDomains` | none | Hostnames this call may touch |
+| `allowDomains` | none | Allowed hosts and their subdomains. Checks HTTP redirects, robots.txt and browser navigation before sending requests |
 | `minIntervalMs` | `1000` | Minimum gap between requests to the same host |
 | `cache` | `true` | Set false to neither read nor write the learned cache |
 | `timeoutMs` | `20000` | Per request |
@@ -232,9 +227,10 @@ What is installed, what is missing, what the missing pieces would unlock, and ho
 
 **It ships empty.** No bundled table, no seed data, no import path from any other tool. Every install learns its own sites from its own traffic.
 
-Once fetchladder knows a site needs a browser, it stops paying for the failed HTTP probe first. On the Meta measurement above that is 2.9 seconds saved on every repeat visit, which for a monitoring agent is the entire workload.
+A learned browser route skips the initial HTTP probe. Browser startup and page rendering still take time.
 
 - One entry per host, stored outside any repository (`~/Library/Application Support/fetchladder/sites.json` on macOS, `$XDG_STATE_HOME/fetchladder/` on Linux, `%LOCALAPPDATA%` on Windows).
+- Size history is separate for each pathname and engine. Queries and fragments are ignored. Each host keeps up to 50 histories of five responses each. Older caches keep their routes and start fresh size histories.
 - Two consecutive failures delete the entry outright rather than decaying a score, because deleting self-heals after a site migration.
 - Entries older than 30 days are ignored, so a stale lesson never becomes permanent. A cache that never re-probes is how the bug in the opening story becomes forever.
 
@@ -246,7 +242,7 @@ Stated as hard design rules, not aspirations.
 
 1. **robots.txt is respected by default.** Wildcards and `$` anchors are honoured, longest match wins. Override per call with `ignoreRobots: true`, which is a deliberate act and is logged.
 2. **Per-domain rate limiting is on by default**, one request per second, with `Retry-After` honoured.
-3. **An optional domain allowlist** lets an operator constrain a scoped agent.
+3. **An optional domain allowlist** rejects off-list navigation with `DomainNotAllowedError`. Chromium also blocks off-list resources intercepted in the attached page. This does not isolate browser traffic from other targets, such as popups or service workers.
 4. **No credential handling anywhere in the library.** No keychain integration, no credential store, no login helper, no cookie import from another tool. `fill()` receives a string you already have.
 5. **No fingerprint spoofing, no user agent rotation, no proxy rotation, no CAPTCHA solving, no challenge evasion.** fetchladder detects a challenge and reports it as a signal. Detecting a wall is a compatibility feature. Climbing it is a different product, and not this one.
 
@@ -256,7 +252,7 @@ This section is deliberately specific. Read it before adopting.
 
 - **The CDP driver is not a Playwright replacement** and does not try to be. It navigates, waits, reads, clicks, fills, screenshots and persists cookies. It does **not** do out-of-process iframe traversal, shadow DOM piercing, download interception, or actionability auto-retry (waiting for an element to be stable, visible and unobscured). Clicks are dispatched through the element rather than as trusted input events, so a site that specifically checks for trusted events will not be fooled, by design.
 - **`expect` is what makes the semantic detector work.** Without it, a soft 404 is structurally indistinguishable from a real page that genuinely has nothing on it today. The test suite asserts this limitation rather than hiding it.
-- **Windows tier 1 is unverified.** The Chrome discovery paths are written but have not been run on Windows. Tier 0 is fine there. Tier 1 is exercised for real in CI on Linux and macOS, across Node 22 and 24, launching the runner's own Chrome.
+- **Windows tier 1 is unverified.** The Chrome discovery paths are written but have not been run on Windows. Tier 0 is fine there. CI runs on Linux and macOS with Node 22 and 24. Browser tests use Chrome when available.
 - **The detectors are regex readers, not a DOM parser.** They answer "is this page a lie", which is a coarse question. They are not a general HTML parsing layer.
 - **Rate limiting is per process.** Two processes will not coordinate.
 - **Site keys are hostnames**, not registrable domains, so `a.example.com` and `b.example.com` learn separately. That is the safe direction to be wrong in, and it avoids a public suffix list dependency.
@@ -278,7 +274,7 @@ Deferred from v0.1 on purpose, in rough priority order:
 ```bash
 npm install
 npm run build     # tsc to dist/
-npm test          # 70 tests: detectors, router, cache, robots, doctor, live browser
+npm test          # detectors, router, cache, robots, doctor, live browser
 npm run smoke     # live run against two real sites. Not part of CI
 ```
 

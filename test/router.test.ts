@@ -35,6 +35,8 @@ let tmp: string;
 before(async () => {
   server = await startServer({
     "/good": { file: "real-listing.html" },
+    "/small": { body: "<p>Open</p>" },
+    "/down": { status: 503, body: "<p>Service unavailable</p>" },
     "/shell": { file: "spa-shell.html" },
     "/soft404": { file: "soft-404.html" },
     "/blocked": { file: "gateway-400.html", status: 400 },
@@ -117,6 +119,19 @@ test("the same page without an expectation does not escalate", async () => {
   } finally {
     browser.restore();
   }
+});
+
+test("a plain 503 throws without climbing or learning a success", async (t) => {
+  const browser = stubBrowser("real-listing.html");
+  t.after(browser.restore);
+  await assert.rejects(ladderFetch(`${server.origin}/down`, NO_PACING), (err) => {
+    assert.ok(err instanceof NoResultError);
+    assert.equal(err.result?.status, 503);
+    assert.deepEqual(err.signals, [{ name: "server_error", detail: "HTTP 503" }]);
+    return true;
+  });
+  assert.equal(browser.calls.length, 0);
+  assert.equal(new SiteCache().count(), 0);
 });
 
 test("a hard block escalates", async () => {
@@ -215,7 +230,49 @@ test("an allowlist keeps a scoped agent inside its domains", async () => {
   );
 });
 
+test("HTTP checks every redirect before contacting the next host", async (t) => {
+  const local = await startServer({
+    "/start": { redirectTo: "/second" },
+    "/second": { redirectTo: server.origin.replace("127.0.0.1", "localhost") + "/outside" },
+  });
+  t.after(() => local.close());
+  await assert.rejects(
+    ladderFetch(local.origin + "/start", { allowDomains: ["127.0.0.1"], browser: "never", ...NO_PACING }),
+    DomainNotAllowedError,
+  );
+  assert.equal(local.hits.get("/second"), 1);
+  assert.equal(server.hits.has("/outside"), false);
+});
+
+test("robots.txt redirects stay on the allowlist", async (t) => {
+  const local = await startServer({
+    "/robots.txt": { redirectTo: server.origin.replace("127.0.0.1", "localhost") + "/outside-robots" },
+  });
+  t.after(() => local.close());
+  await assert.rejects(ladderFetch(local.origin, { allowDomains: ["127.0.0.1"] }), DomainNotAllowedError);
+  assert.equal(server.hits.has("/outside-robots"), false);
+});
+
 // --- the learned-method cache ----------------------------------------------
+
+test("a small page after large listings stays on HTTP", async (t) => {
+  const browser = stubBrowser("soft-404.html");
+  t.after(browser.restore);
+  for (let i = 0; i < 3; i++) await ladderFetch(`${server.origin}/good?page=${i}`, NO_PACING);
+  const page = await ladderFetch(server.origin + "/small", NO_PACING);
+  assert.deepEqual(page.signals, []);
+  assert.equal(browser.calls.length, 0);
+});
+
+test("shrinkage compares the same path and engine across queries", async (t) => {
+  const browser = stubBrowser("soft-404.html");
+  t.after(browser.restore);
+  const url = server.origin + "/small";
+  new SiteCache().recordSuccess(url + "?old", "http", 10_000);
+  const page = await ladderFetch(url, NO_PACING);
+  assert.equal(page.engine, "chromium");
+  assert.deepEqual(page.signals.map((s) => s.name), ["shrinkage"]);
+});
 
 test("a learned site skips tier 0 entirely on the next visit", async () => {
   const browser = stubBrowser("real-listing.html");

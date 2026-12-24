@@ -1,11 +1,6 @@
-/**
- * Tier 0. Plain HTTP over the global fetch, with the redirect chain kept.
- *
- * On a five-site benchmark this tier returned the complete result on three of
- * them, byte for byte identical to what a full browser produced. It is the
- * default for that reason, not to be clever.
- */
+/** Tier 0. Plain HTTP over the global fetch, with the redirect chain kept. */
 
+import { checkDomain, DomainNotAllowedError } from "./errors.js";
 import type { Probe } from "./signals.js";
 
 /**
@@ -24,6 +19,7 @@ export interface HttpOptions {
   timeoutMs?: number;
   headers?: Record<string, string>;
   maxRedirects?: number;
+  allowDomains?: string[];
 }
 
 export async function httpProbe(url: string, opts: HttpOptions = {}): Promise<Probe> {
@@ -34,6 +30,7 @@ export async function httpProbe(url: string, opts: HttpOptions = {}): Promise<Pr
 
   try {
     for (let hop = 0; hop <= maxRedirects; hop++) {
+      if (opts.allowDomains) checkDomain(new URL(current), opts.allowDomains);
       const res = await fetch(current, {
         redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
@@ -47,6 +44,7 @@ export async function httpProbe(url: string, opts: HttpOptions = {}): Promise<Pr
 
       const location = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && location) {
+        await res.body?.cancel();
         if (hop === maxRedirects) {
           return {
             url: current,
@@ -76,6 +74,7 @@ export async function httpProbe(url: string, opts: HttpOptions = {}): Promise<Pr
     /* c8 ignore next */
     throw new Error("unreachable");
   } catch (err) {
+    if (err instanceof DomainNotAllowedError) throw err;
     return {
       url: current,
       status: 0,

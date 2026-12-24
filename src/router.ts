@@ -8,10 +8,11 @@
 
 import { join } from "node:path";
 
-import { SiteCache, stateDir, type Engine } from "./cache.js";
+import { medianFor, SiteCache, stateDir, type Engine } from "./cache.js";
 import { browserProbe, type SessionOptions } from "./cdp/page.js";
 import { BrowserUnavailableError, findChrome } from "./cdp/launch.js";
 import { Session } from "./cdp/page.js";
+import { checkDomain, NoResultError, RobotsDisallowedError } from "./errors.js";
 import { bodyText, links as extractLinks } from "./html.js";
 import { httpProbe, noteRetryAfter, pace } from "./http.js";
 import { robotsAllows } from "./robots.js";
@@ -62,32 +63,7 @@ export interface PageResult {
   fromCache: boolean;
 }
 
-export class FetchladderError extends Error {
-  readonly signals: Signal[];
-  /** The page that failed the checks, for callers that want to inspect it. */
-  readonly result?: PageResult;
-  constructor(message: string, signals: Signal[] = [], result?: PageResult) {
-    super(message);
-    this.signals = signals;
-    if (result) this.result = result;
-  }
-}
-
-/** Every tier that could run has run, and none of them produced an answer. */
-export class NoResultError extends FetchladderError {
-  override readonly name = "NoResultError";
-}
-
-/** robots.txt disallows this path for this client. */
-export class RobotsDisallowedError extends FetchladderError {
-  override readonly name = "RobotsDisallowedError";
-}
-
-/** The caller supplied an allowlist and this URL is not on it. */
-export class DomainNotAllowedError extends FetchladderError {
-  override readonly name = "DomainNotAllowedError";
-}
-
+export { DomainNotAllowedError, FetchladderError, NoResultError, RobotsDisallowedError } from "./errors.js";
 export { BrowserUnavailableError };
 
 function toResult(
@@ -130,14 +106,12 @@ export async function ladderFetch(url: string, opts: FetchOptions = {}): Promise
   const startedAt = Date.now();
   const target = new URL(url);
 
-  if (opts.allowDomains && !opts.allowDomains.some((d) => target.hostname === d || target.hostname.endsWith(`.${d}`))) {
-    throw new DomainNotAllowedError(`${target.hostname} is not in the caller's allowDomains list`);
-  }
+  checkDomain(target, opts.allowDomains);
 
   if (opts.ignoreRobots) {
     console.warn(`fetchladder: ignoring robots.txt for ${target.origin} because the caller asked for it`);
   } else {
-    const robotsOpts = opts.userAgent ? { userAgent: opts.userAgent } : {};
+    const robotsOpts = { userAgent: opts.userAgent, allowDomains: opts.allowDomains };
     if (!(await robotsAllows(url, robotsOpts))) {
       throw new RobotsDisallowedError(`robots.txt disallows ${target.pathname} on ${target.origin}`);
     }
@@ -147,13 +121,14 @@ export async function ladderFetch(url: string, opts: FetchOptions = {}): Promise
 
   const cache = new SiteCache(undefined, opts.cache !== false);
   const learned = opts.cache === false ? undefined : cache.get(url);
-  const detectOpts = {
-    ...(opts.expect ? { expect: opts.expect } : {}),
-    ...(learned?.median_bytes ? { medianBytes: learned.median_bytes } : {}),
-  };
+  const detectOpts = (engine: Engine) => ({
+    expect: opts.expect,
+    medianBytes: medianFor(learned, url, engine),
+  });
 
   const browserFound = Boolean(opts.chromePath) || findChrome() !== null;
   const browserOpts: SessionOptions & { expect?: Expectation } = {
+    allowDomains: opts.allowDomains,
     ...(opts.expect ? { expect: opts.expect } : {}),
     ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
     ...(opts.settleMs !== undefined ? { settleMs: opts.settleMs } : {}),
@@ -166,7 +141,7 @@ export async function ladderFetch(url: string, opts: FetchOptions = {}): Promise
   const startAtBrowser = opts.browser === "always" || (learned?.engine === "chromium" && browserFound);
   if (startAtBrowser) {
     const probe = await runBrowser(url, browserOpts);
-    const signals = detect(probe, detectOpts);
+    const signals = detect(probe, detectOpts("chromium"));
     if (signals.length === 0) {
       cache.recordSuccess(url, "chromium", probe.bytes, learned?.reason);
       return toResult(probe, "chromium", false, [], startedAt, learned !== undefined);
@@ -181,23 +156,24 @@ export async function ladderFetch(url: string, opts: FetchOptions = {}): Promise
 
   // Tier 0.
   const httpOpts = {
+    allowDomains: opts.allowDomains,
     ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
     ...(opts.userAgent ? { userAgent: opts.userAgent } : {}),
     ...(opts.headers ? { headers: opts.headers } : {}),
   };
   const cheap = await httpProbe(url, httpOpts);
   noteRetryAfter(target.hostname, cheap.retryAfter);
-  const cheapSignals = detect(cheap, detectOpts);
+  const cheapSignals = detect(cheap, detectOpts("http"));
 
   if (cheapSignals.length === 0) {
     cache.recordSuccess(url, "http", cheap.bytes);
     return toResult(cheap, "http", false, [], startedAt, false);
   }
 
-  // A 404 is a real answer. No browser can turn it into rows.
-  if (TERMINAL_STATUSES.has(cheap.status)) {
+  // Do not retry a failing server with a second request from Chromium.
+  if (TERMINAL_STATUSES.has(cheap.status) || cheapSignals.some((s) => s.name === "server_error")) {
     throw new NoResultError(
-      `${url} returned HTTP ${cheap.status} and no browser can change that: ${describe(cheapSignals)}`,
+      `${url} returned HTTP ${cheap.status}: ${describe(cheapSignals)}`,
       cheapSignals,
       toResult(cheap, "http", false, cheapSignals, startedAt, false),
     );
@@ -219,7 +195,7 @@ export async function ladderFetch(url: string, opts: FetchOptions = {}): Promise
 
   // Climb, exactly once.
   const rich = await runBrowser(url, browserOpts);
-  const richSignals = detect(rich, detectOpts);
+  const richSignals = detect(rich, detectOpts("chromium"));
   if (richSignals.length === 0) {
     cache.recordSuccess(url, "chromium", rich.bytes, cheapSignals[0]?.name);
     return toResult(rich, "chromium", true, cheapSignals, startedAt, false);
@@ -238,7 +214,12 @@ type BrowserTier = (url: string, opts: SessionOptions & { expect?: Expectation }
 let browserTier: BrowserTier = browserProbe;
 
 async function runBrowser(url: string, opts: SessionOptions & { expect?: Expectation }): Promise<Probe> {
-  return browserTier(url, opts);
+  const probe = await browserTier(url, opts);
+  if (opts.allowDomains) {
+    for (const hop of probe.redirects ?? []) checkDomain(new URL(hop), opts.allowDomains);
+    checkDomain(new URL(probe.url), opts.allowDomains);
+  }
+  return probe;
 }
 
 /**

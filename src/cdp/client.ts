@@ -125,7 +125,7 @@ export class Cdp {
       const timer = setTimeout(() => {
         off();
         reject(new CdpError(`timed out waiting for ${method} after ${timeoutMs}ms`));
-      }, timeoutMs);
+      }, timeoutMs).unref(); // A failed navigation can close the socket before the load event.
     });
   }
 

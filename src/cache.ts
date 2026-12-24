@@ -30,6 +30,8 @@ export interface SiteEntry {
   median_bytes: number;
   /** The sizes median_bytes is computed from, newest last. */
   recent_bytes: number[];
+  /** Recent sizes by engine and pathname. Older caches only have a host median. */
+  sizes?: Record<string, number[]>;
 }
 
 export interface CacheFile {
@@ -41,6 +43,26 @@ export interface CacheFile {
 export const STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 const RECENT_BYTES_KEPT = 5;
+const MAX_HISTORIES = 50;
+
+function sizeKey(url: string, engine: Engine): string {
+  return engine + new URL(url).pathname;
+}
+
+function isRecord(value: unknown): boolean {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validSizes(values: number[]): boolean {
+  return Array.isArray(values) && values.every((n) => Number.isFinite(n) && n >= 0);
+}
+
+function validEntry(entry: SiteEntry): boolean {
+  return entry != null && (entry.engine === "http" || entry.engine === "chromium") &&
+    Number.isInteger(entry.confirmed) && Number.isInteger(entry.failed) &&
+    typeof entry.last_ok === "string" && Number.isFinite(entry.median_bytes) && validSizes(entry.recent_bytes) &&
+    (entry.sizes === undefined || (isRecord(entry.sizes) && Object.values(entry.sizes).every(validSizes)));
+}
 
 export function stateDir(): string {
   const override = process.env["FETCHLADDER_STATE_DIR"];
@@ -81,6 +103,10 @@ function median(values: number[]): number {
   return sorted.length % 2 === 0 ? Math.round(((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2) : (sorted[mid] ?? 0);
 }
 
+export function medianFor(entry: SiteEntry | undefined, url: string, engine: Engine): number {
+  return median(entry?.sizes?.[sizeKey(url, engine)] ?? []);
+}
+
 export class SiteCache {
   readonly path: string;
   private enabled: boolean;
@@ -94,7 +120,9 @@ export class SiteCache {
     if (!this.enabled) return { version: 1, sites: {} };
     try {
       const parsed = JSON.parse(readFileSync(this.path, "utf8")) as CacheFile;
-      if (parsed && typeof parsed === "object" && parsed.sites) return { version: 1, sites: parsed.sites };
+      if (parsed?.version === 1 && isRecord(parsed.sites) && Object.values(parsed.sites).every(validEntry)) {
+        return parsed;
+      }
     } catch {
       // A missing or corrupt cache is not an error. It is an empty cache.
     }
@@ -119,14 +147,23 @@ export class SiteCache {
     if (!entry) return undefined;
     const age = Date.now() - Date.parse(entry.last_ok);
     if (!Number.isFinite(age) || age > STALE_AFTER_MS) return undefined;
-    return entry;
+    // Never use a legacy host-wide median for an individual path.
+    const recent = entry.sizes?.[sizeKey(url, entry.engine)] ?? [];
+    return { ...entry, recent_bytes: recent, median_bytes: median(recent) };
   }
 
   recordSuccess(url: string, engine: Engine, bytes: number, reason?: SignalName): void {
     const data = this.read();
     const key = siteKey(url);
     const prev = data.sites[key];
-    const recent = [...(prev?.recent_bytes ?? []), bytes].slice(-RECENT_BYTES_KEPT);
+    const sizes = prev?.sizes ?? {};
+    const path = sizeKey(url, engine);
+    const recent = [...(sizes[path] ?? []), bytes].slice(-RECENT_BYTES_KEPT);
+    // Refresh insertion order so a crawl cannot grow the cache without bound.
+    delete sizes[path];
+    sizes[path] = recent;
+    const keys = Object.keys(sizes);
+    if (keys.length > MAX_HISTORIES) delete sizes[keys[0]!];
     const entry: SiteEntry = {
       engine,
       confirmed: (prev?.engine === engine ? prev.confirmed : 0) + 1,
@@ -134,6 +171,7 @@ export class SiteCache {
       last_ok: new Date().toISOString(),
       median_bytes: median(recent),
       recent_bytes: recent,
+      sizes,
     };
     if (reason) entry.reason = reason;
     data.sites[key] = entry;

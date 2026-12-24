@@ -1,0 +1,258 @@
+{
+  "started": "2026-12-24T13:12:08.214Z",
+  "node": "v24.13.0",
+  "platform": "darwin",
+  "listing": {
+    "url": "https://jobs.apple.com/en-us/search?sort=newest",
+    "finalUrl": "https://jobs.apple.com/en-us/search?sort=newest",
+    "status": 200,
+    "engine": "http",
+    "escalated": false,
+    "fromCache": false,
+    "signals": [],
+    "bytes": 308399,
+    "textChars": 20443,
+    "links": 159,
+    "jobLinks": 60,
+    "ms": 2658
+  },
+  "plain": {
+    "url": "https://www.metacareers.com/jobs",
+    "finalUrl": "https://www.metacareers.com/jobs",
+    "status": 400,
+    "engine": "http",
+    "escalated": false,
+    "fromCache": false,
+    "signals": [
+      {
+        "name": "blocked",
+        "detail": "HTTP 400"
+      }
+    ],
+    "bytes": 1558,
+    "textChars": 110,
+    "links": 3,
+    "jobLinks": 0,
+    "ms": 589
+  },
+  "warmup": {
+    "url": "https://www.metacareers.com/jobs",
+    "finalUrl": "https://www.metacareers.com/jobsearch/",
+    "status": 200,
+    "engine": "chromium",
+    "escalated": true,
+    "fromCache": false,
+    "signals": [
+      {
+        "name": "blocked",
+        "detail": "HTTP 400"
+      },
+      {
+        "name": "expect_unmet",
+        "detail": "expected >= 1 links matching /\\/profile\\/job_details\\/\\d+/, found 0"
+      }
+    ],
+    "bytes": 1111661,
+    "textChars": 3773,
+    "links": 58,
+    "jobLinks": 11,
+    "ms": 9922
+  },
+  "runs": [
+    {
+      "pair": 1,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": true,
+      "fromCache": false,
+      "signals": [
+        {
+          "name": "blocked",
+          "detail": "HTTP 400"
+        },
+        {
+          "name": "expect_unmet",
+          "detail": "expected >= 1 links matching /\\/profile\\/job_details\\/\\d+/, found 0"
+        }
+      ],
+      "bytes": 1110151,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 8343
+    },
+    {
+      "pair": 1,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": false,
+      "fromCache": true,
+      "signals": [],
+      "bytes": 1110083,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 12511
+    },
+    {
+      "pair": 2,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": false,
+      "fromCache": true,
+      "signals": [],
+      "bytes": 1110107,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 14749
+    },
+    {
+      "pair": 2,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": true,
+      "fromCache": false,
+      "signals": [
+        {
+          "name": "blocked",
+          "detail": "HTTP 400"
+        },
+        {
+          "name": "expect_unmet",
+          "detail": "expected >= 1 links matching /\\/profile\\/job_details\\/\\d+/, found 0"
+        }
+      ],
+      "bytes": 1109978,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 15253
+    },
+    {
+      "pair": 3,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": true,
+      "fromCache": false,
+      "signals": [
+        {
+          "name": "blocked",
+          "detail": "HTTP 400"
+        },
+        {
+          "name": "expect_unmet",
+          "detail": "expected >= 1 links matching /\\/profile\\/job_details\\/\\d+/, found 0"
+        }
+      ],
+      "bytes": 1110000,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 14810
+    },
+    {
+      "pair": 3,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": false,
+      "fromCache": true,
+      "signals": [],
+      "bytes": 1110099,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 12749
+    },
+    {
+      "pair": 4,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": false,
+      "fromCache": true,
+      "signals": [],
+      "bytes": 1110234,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 13099
+    },
+    {
+      "pair": 4,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": true,
+      "fromCache": false,
+      "signals": [
+        {
+          "name": "blocked",
+          "detail": "HTTP 400"
+        },
+        {
+          "name": "expect_unmet",
+          "detail": "expected >= 1 links matching /\\/profile\\/job_details\\/\\d+/, found 0"
+        }
+      ],
+      "bytes": 1110105,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 14306
+    },
+    {
+      "pair": 5,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": true,
+      "fromCache": false,
+      "signals": [
+        {
+          "name": "blocked",
+          "detail": "HTTP 400"
+        },
+        {
+          "name": "expect_unmet",
+          "detail": "expected >= 1 links matching /\\/profile\\/job_details\\/\\d+/, found 0"
+        }
+      ],
+      "bytes": 1110207,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 6919
+    },
+    {
+      "pair": 5,
+      "url": "https://www.metacareers.com/jobs",
+      "finalUrl": "https://www.metacareers.com/jobsearch/",
+      "status": 200,
+      "engine": "chromium",
+      "escalated": false,
+      "fromCache": true,
+      "signals": [],
+      "bytes": 1110105,
+      "textChars": 3773,
+      "links": 58,
+      "jobLinks": 11,
+      "ms": 6923
+    }
+  ]
+}

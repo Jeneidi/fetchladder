@@ -21,6 +21,7 @@ import {
 
 export type SignalName =
   | "blocked"
+  | "server_error"
   | "challenge"
   | "js_shell"
   | "auth_wall"
@@ -70,7 +71,7 @@ export interface Probe {
 
 export interface DetectOptions {
   expect?: Expectation;
-  /** Learned typical byte count for this site, powers the shrinkage signal. */
+  /** Learned typical byte count for this path and engine, powers the shrinkage signal. */
   medianBytes?: number;
 }
 
@@ -182,6 +183,10 @@ export function detect(probe: Probe, opts: DetectOptions = {}): Signal[] {
     out.push({ name: "blocked", detail: `HTTP ${probe.status}` });
   }
 
+  if (probe.status >= 500 && probe.status < 600) {
+    out.push({ name: "server_error", detail: `HTTP ${probe.status}` });
+  }
+
   // 2. Challenge interstitial.
   for (const [re, why] of CHALLENGE_STRONG) {
     if (re.test(html)) {
@@ -220,7 +225,7 @@ export function detect(probe: Probe, opts: DetectOptions = {}): Signal[] {
     out.push({ name: "auth_wall", detail: `sign-in path with a password input: ${probe.url}` });
   }
 
-  // 6. Suspicious shrinkage against what this site normally returns.
+  // 6. Suspicious shrinkage against the same path and engine.
   if (opts.medianBytes && opts.medianBytes > 0 && probe.bytes < opts.medianBytes * SHRINKAGE_RATIO) {
     out.push({
       name: "shrinkage",

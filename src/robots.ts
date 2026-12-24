@@ -7,7 +7,7 @@
  * every mainstream fetcher does in practice.
  */
 
-import { DEFAULT_USER_AGENT, PRODUCT_TOKEN } from "./http.js";
+import { httpProbe, PRODUCT_TOKEN } from "./http.js";
 
 export interface Rule {
   allow: boolean;
@@ -87,6 +87,7 @@ export interface RobotsOptions {
   userAgent?: string;
   timeoutMs?: number;
   token?: string;
+  allowDomains?: string[];
 }
 
 /** Fetch (and memoise) robots.txt for the origin, then judge the path. */
@@ -96,17 +97,13 @@ export async function robotsAllows(url: string, opts: RobotsOptions = {}): Promi
 
   let rules = cache.get(origin);
   if (!rules) {
-    rules = [];
-    try {
-      const res = await fetch(new URL("/robots.txt", origin), {
-        redirect: "follow",
-        signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
-        headers: { "user-agent": opts.userAgent ?? DEFAULT_USER_AGENT, accept: "text/plain,*/*;q=0.8" },
-      });
-      if (res.ok) rules = parseRobots(await res.text(), opts.token ?? PRODUCT_TOKEN);
-    } catch {
-      // Unreachable robots.txt is not a prohibition.
-    }
+    const res = await httpProbe(new URL("/robots.txt", origin).href, {
+      timeoutMs: opts.timeoutMs ?? 10_000,
+      userAgent: opts.userAgent,
+      allowDomains: opts.allowDomains,
+      headers: { accept: "text/plain,*/*;q=0.8" },
+    });
+    rules = res.status >= 200 && res.status < 300 ? parseRobots(res.html, opts.token ?? PRODUCT_TOKEN) : [];
     cache.set(origin, rules);
   }
 
